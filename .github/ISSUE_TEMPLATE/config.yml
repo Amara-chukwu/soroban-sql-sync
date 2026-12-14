@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/ExcelDsigN-tech/soroban-sql-sync/security/advisories/new
+    about: Report it privately. Do not open a public issue for a vulnerability.
   - name: Contributing Guidelines
     url: https://github.com/ExcelDsigN-tech/soroban-sql-sync/blob/main/CONTRIBUTING.md
     about: Learn how to contribute to the project.

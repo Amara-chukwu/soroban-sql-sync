@@ -141,6 +141,8 @@ If you find a bug or have a feature request:
 1. Check [existing issues](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues)
 2. If not found, open a new issue with the **Standard Issue** form. It asks for the component, impact, a suggested fix and a Definition of Done.
 
+Maintainers draft and file issues with the [issue creation playbook](./docs/ISSUE_CREATION_PLAYBOOK.md), which also sets the priority and Wave labels.
+
 Security vulnerabilities must not be reported in public issues. Follow [SECURITY.md](./SECURITY.md) instead.
 
 ## Contribution Areas
