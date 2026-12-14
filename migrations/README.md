@@ -88,4 +88,4 @@ sqlx migrate run
 
 ## CI
 
-The GitHub Actions `migrate` job spins up a Postgres 17 service container and runs `sqlx migrate run` on every push and PR — ensuring migrations are always verified against a clean database.
+The GitHub Actions `migrate` job spins up a Postgres 17 service container and runs `sqlx migrate run` on pushes to `main` and `feat/**`, on PRs to `main`, and nightly, so migrations are always verified against a clean database.
