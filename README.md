@@ -176,7 +176,7 @@ Every response carries an `x-correlation-id` header. Send your own value in that
 
 ```
 src/
-  main.rs        startup: config, database pool, migrations
+  main.rs        startup: config, database pool, migrations, then listener and API
   config.rs      environment configuration
   types.rs       shared event and API types
   ingest/        RPC listener and XDR decoder (in progress)

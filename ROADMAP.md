@@ -41,7 +41,7 @@ Goal: make indexed data easy to read.
 - [ ] Prometheus metrics endpoint ([#39](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/39))
 - [ ] Dockerfile and Docker Compose setup for local development ([#38](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/38))
 - [ ] `RUST_LOG` controls log verbosity ([#34](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/34))
-- [ ] Configuration reference table in the README ([#44](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/44))
+- [x] Configuration reference table in the README ([#44](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/44))
 - [ ] Tests for the config error paths ([#43](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/43))
 - [ ] Server-appropriate release build profile ([#35](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/35))
 - [ ] Load testing with many contracts
