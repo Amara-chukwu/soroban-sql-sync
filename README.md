@@ -179,13 +179,14 @@ src/
   main.rs        startup: config, database pool, migrations, then listener and API
   config.rs      environment configuration
   types.rs       shared event and API types
-  ingest/        RPC listener and XDR decoder (in progress)
+  ingest/        RPC listener and XDR decoder
   storage/       database models and queries
   api/           REST API
   contracts/     sample Soroban contract that emits the canonical events
 migrations/      SQL migrations
 docs/            event schema spec (event-schema.md)
 fixtures/        sample event fixtures
+scripts/         ci-local.sh, runs the CI checks locally
 ```
 
 How the listener, decoder, database and API fit together is described in [ARCHITECTURE.md](./ARCHITECTURE.md).
