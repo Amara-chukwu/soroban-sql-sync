@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+First release: the indexer reads contract events from a Soroban RPC, decodes them and stores them in PostgreSQL, and serves them through a REST API.
+
 ### Added
 
 - Decode ingested events and store them idempotently, keyed on the RPC event id (#54).
@@ -20,9 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - REST API for indexed event retrieval (#11).
 - Canonical Soroban event schema and sample emitter contract (#10).
 - PostgreSQL schema, migrations and the CI pipeline (#9, #8).
+- `CHANGELOG.md`, an issue creation playbook, a private security report link and an automatic contributing footer on new issues (#59, #62, #64).
 
 ### Changed
 
 - Limit CI token permissions and pin the rust-toolchain action (#51).
 - Upgrade axum to 0.8, sqlx to 0.9 and thiserror to 2 (#29, #30, #31).
-- Update GitHub Actions dependencies (#25, #26, #27).
+- Update GitHub Actions dependencies (#25, #26, #27, #58).
+- Update thiserror and serde_json patch versions (#55, #63).
+
+### Fixed
+
+- Docs that no longer matched the code (#57, #60, #61).
+
+[Unreleased]: https://github.com/ExcelDsigN-tech/soroban-sql-sync/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ExcelDsigN-tech/soroban-sql-sync/releases/tag/v0.1.0
