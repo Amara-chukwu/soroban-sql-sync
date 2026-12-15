@@ -17,11 +17,15 @@ Goal: index live events from a Soroban RPC endpoint into PostgreSQL.
 - [x] XDR decoding into JSON-friendly structures ([#3](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/3))
 - [x] Write decoded events to the database idempotently, so restarts do not create duplicates ([#18](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/18))
 - [ ] Page the listener with the RPC cursor and stay inside the RPC ledger range ([#20](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/20))
+  - [ ] Page getEvents with the RPC cursor ([#65](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/65))
+  - [ ] Keep startLedger inside the RPC ledger range ([#66](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/66))
 - [x] Store the sync checkpoint in its own table ([#21](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/21))
 - [x] Start the listener from the binary and handle SIGTERM ([#22](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/22))
 - [ ] Decode I256, U256 and the remaining value types ([#19](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/19))
 - [ ] Decoder tests against real XDR fixtures from the sample contract ([#17](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/17))
 - [ ] Upgrade to stellar-xdr 30 so events from the current protocol decode ([#32](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/32))
+  - [ ] Move to stellar-xdr 30 and stellar-rpc-client 30 ([#70](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/70))
+  - [ ] Decode muxed account, claimable balance and liquidity pool addresses ([#71](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/71))
 - [ ] Support more than 5 contract IDs per listener ([#33](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/33))
 
 ## Phase 3: Access (in progress)
@@ -32,12 +36,20 @@ Goal: make indexed data easy to read.
 - [ ] `/health` reports real database and ingestion status ([#23](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/23))
 - [ ] Configurable CORS for browser clients ([#36](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/36))
 - [ ] Web dashboard showing sync status and recent events ([#37](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/37))
+  - [ ] App setup with a health widget ([#72](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/72))
+  - [ ] Events table with contract picker and paging ([#73](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/73))
+  - [ ] Auto-refresh and mobile layout ([#74](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/74))
+  - [ ] Build the dashboard in CI ([#75](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/75))
 - [ ] OpenAPI spec for the REST API ([#45](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/45))
 - [ ] Route tests for the remaining `/events` validation errors ([#46](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/46))
 
 ## Phase 4: Production readiness (planned)
 
 - [ ] Backfill of history older than the RPC retention window ([#40](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/40))
+  - [ ] Read ledger data from a Galexie data store ([#76](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/76))
+  - [ ] Pull contract events out of stored ledger data ([#77](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/77))
+  - [ ] Backfill command over a ledger range ([#78](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/78))
+  - [ ] Document backfill setup ([#79](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/79))
 - [ ] Prometheus metrics endpoint ([#39](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/39))
 - [ ] Dockerfile and Docker Compose setup for local development ([#38](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/38))
 - [ ] `RUST_LOG` controls log verbosity ([#34](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/34))
@@ -46,5 +58,8 @@ Goal: make indexed data easy to read.
 - [ ] Server-appropriate release build profile ([#35](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/35))
 - [ ] Load testing with many contracts
 - [ ] Sample contract in its own crate ([#16](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/16))
+  - [ ] Move the event emitter into its own workspace crate ([#67](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/67))
+  - [ ] Run CI across the whole workspace ([#68](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/68))
+  - [ ] Update docs for the emitter crate paths ([#69](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/69))
 
 Items without an issue link do not have an issue yet. They will be opened as the earlier phases land.

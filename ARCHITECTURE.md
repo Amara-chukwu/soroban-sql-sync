@@ -94,7 +94,9 @@ All of these have open issues; the ones marked P0 block a working pipeline.
 
 Several issues build on each other. Each one's first line says what it depends on.
 
-- **Ingestion pipeline:** #20.
-- **Decoder:** #16, then #32, then #17 and #19.
+- **Ingestion pipeline:** #65, then #66 (both under #20).
+- **Decoder:** #67 (under #16), then #70 and #71 (under #32), then #17 and #19. #68 and #69 can follow #67 at any time.
+- **Dashboard (#37):** needs #36. #72 first, then #73 and #75, then #74.
+- **Backfill (#40):** #76, #77, #78 and #79, in that order.
 - **API and docs:** #23; #36, #39, #45 and #46 are independent.
 - **First contribution:** issues labelled `good first issue` need no knowledge of the ingestion code.
