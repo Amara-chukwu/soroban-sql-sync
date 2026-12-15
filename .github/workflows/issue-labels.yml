@@ -2,7 +2,8 @@ name: Issue Labels
 
 # Labels issues filed through the standard form with their Component, Type
 # and Severity answers. Only labels from the allowlists below can be applied,
-# whatever the issue body says.
+# whatever the issue body says. Also adds the contributing footer to every new
+# issue that lacks it: form text blocks are not saved into the issue body.
 
 on:
   issues:
@@ -35,4 +36,20 @@ jobs:
             }
             if (labels.length) {
               await github.rest.issues.addLabels({ ...context.repo, issue_number: context.issue.number, labels });
+            }
+
+      - name: Add the contributing footer
+        if: github.event.action == 'opened'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const FOOTER = [
+              '---',
+              '',
+              'Before working on this issue, please read the [Contributing Guidelines](https://github.com/ExcelDsigN-tech/soroban-sql-sync/blob/main/CONTRIBUTING.md). Comment on the issue and wait to be assigned before you start.',
+              'All official decisions, reviews and coordination happen here on GitHub.',
+            ].join('\n');
+            const body = context.payload.issue.body || '';
+            if (!body.includes('Before working on this issue, please read')) {
+              await github.rest.issues.update({ ...context.repo, issue_number: context.issue.number, body: `${body.trimEnd()}\n\n${FOOTER}\n` });
             }

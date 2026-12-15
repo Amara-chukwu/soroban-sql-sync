@@ -164,6 +164,38 @@ issue itself.
   ingestion path
 - **Always last:** All required CI checks pass
 
+## Issue size
+
+Keep every issue small enough for one contributor to finish and a maintainer
+to review without a long back-and-forth.
+
+- **One component.** An issue touches one component from the table above. Work
+  that spans `ingest` and `api`, for example, is two issues.
+- **At most 4 Definition of Done items**, plus the CI line. Needing more means
+  the issue does more than one thing.
+- **Split bigger work.** Open a parent tracking issue that describes the whole
+  goal and lists its pieces, then one issue per piece. Add each piece as a
+  [sub-issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues)
+  of the parent, and say in its Description which piece must land first if
+  there is an order.
+- **The parent is not Wave work.** It gets the component and type labels but
+  no `Stellar Wave` or `wave:` label, and it closes when its last sub-issue
+  closes.
+- **Size each piece on its own.** Give every sub-issue the `wave:` label its
+  own work deserves, not a share of the original estimate.
+
+Signs an issue is too big: more than one "and" in the title, a Suggested Fix
+with several unrelated steps, or a Definition of Done that mixes code, a new
+subsystem and docs for another component.
+
+## Footer
+
+Every issue ends with the footer shown in the body above, which points to the
+Contributing Guidelines and the assign-first rule. The `issue-labels.yml`
+workflow adds it to any new issue that lacks it, including issues filed through
+the form (form text blocks are not saved into the issue body), but include it
+when drafting so the reviewed draft is the final text.
+
 ## Execution
 
 Show the drafted title, body and labels to the repository owner before filing.
