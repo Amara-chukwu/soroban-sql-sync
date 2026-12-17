@@ -50,22 +50,22 @@ git checkout -b feature/YourFeatureName
 
 ### Step 4: Commit Your Changes
 
-Write clear, descriptive commit messages:
+Write clear, descriptive commit messages with a [Conventional Commits](https://www.conventionalcommits.org) prefix:
 
 ```bash
-git commit -m "Add YourFeature: brief description of changes"
+git commit -m "feat: brief description of changes"
 ```
 
 **Good commit message format:**
-- Start with a clear verb (Add, Fix, Update, Refactor, etc.)
+- Start with a prefix: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:` or `refactor:`
 - Be concise but descriptive
 - Reference related issues if applicable: `Closes #123`
 
 Examples:
 ```bash
-git commit -m "Add event decoder for custom contract types"
-git commit -m "Fix database migration ordering issue"
-git commit -m "Update README with setup instructions"
+git commit -m "feat: decode custom contract types"
+git commit -m "fix: apply migrations in order"
+git commit -m "docs: update README setup instructions"
 ```
 
 ### Step 5: Push to Your Branch
