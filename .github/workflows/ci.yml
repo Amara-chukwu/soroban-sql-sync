@@ -16,6 +16,45 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Detect dashboard changes
+    runs-on: ubuntu-latest
+    outputs:
+      dashboard: ${{ steps.filter.outputs.dashboard }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Check changed paths
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+            head="$HEAD_SHA"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            base="$BEFORE_SHA"
+            head="$HEAD_SHA"
+          else
+            echo "dashboard=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base=$(git rev-list --max-parents=0 "$head")
+          fi
+
+          if git diff --name-only "$base" "$head" | grep -q '^dashboard/'; then
+            echo "dashboard=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dashboard=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     name: cargo check
     runs-on: ubuntu-latest
@@ -129,6 +168,8 @@ jobs:
 
   dashboard:
     name: dashboard typecheck and tests
+    needs: changes
+    if: needs.changes.outputs.dashboard == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -146,6 +187,8 @@ jobs:
         run: npm run typecheck
       - name: Test
         run: npm test
+      - name: Build
+        run: npm run build
 
   migrate:
     name: sqlx migrate (dry-run)
