@@ -233,3 +233,15 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/soroban_sql_sync_test
         run: sqlx migrate run
+
+  # Fails on a RustSec advisory for any crate locked in Cargo.lock. Runs on pull
+  # requests and in the nightly schedule, so a new advisory is caught even when
+  # no dependency changed. Policy and exceptions live in deny.toml.
+  advisories:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories

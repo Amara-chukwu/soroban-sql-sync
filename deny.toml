@@ -1,0 +1,7 @@
+# cargo-deny configuration. CI runs `cargo deny check advisories` against Cargo.lock.
+
+[advisories]
+# Known vulnerabilities, unmaintained and unsound crates fail the check.
+# An ignored advisory needs an `{ id = "RUSTSEC-...", reason = "..." }` entry
+# that says why it does not apply here and when to revisit it.
+ignore = []
