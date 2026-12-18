@@ -34,22 +34,58 @@ from Galexie ledger-close metadata with the backfill command below.
 
 ## Backfilling retained ledger data
 
-Export one JSON file per ledger into `GALEXIE_DIR`, for example
-`$GALEXIE_DIR/500000.json`:
+Backfill reads ledger-close metadata straight from a
+[Galexie](https://developers.stellar.org/docs/data/indexers/build-your-own/galexie)
+data store, in the [SEP-54](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0054.md)
+layout Galexie writes. No conversion step is needed.
 
-```json
-{
-  "ledger_seq": 500000,
-  "ledger_closed_at": "2025-01-01T00:00:00Z",
-  "xdr": "<base64 LedgerCloseMeta>"
-}
+### Where to point `GALEXIE_DIR`
+
+Set `GALEXIE_DIR` to the root of the store: the directory Galexie was
+configured to export into, which holds `.config.json` and the partition
+directories. Backfill reads from the local filesystem, so copy a store kept in
+GCS or S3 down first, for example:
+
+```bash
+gcloud storage rsync --recursive gs://my-bucket/ledgers /data/galexie
+# or
+aws s3 sync s3://my-bucket/ledgers /data/galexie
 ```
+
+Only the partitions covering the range you want to replay need to be present.
+
+### Expected layout
+
+```text
+/data/galexie/                         <- GALEXIE_DIR
+├── .config.json                       <- store manifest written by Galexie
+├── FFFFFFFF--0-63999/                 <- partition: ledgers 0 to 63999
+│   ├── FFFFFFFF--0.xdr.zst
+│   ├── FFFFFFFE--1.xdr.zst
+│   └── ...
+└── FFF929FF--448000-511999/           <- partition: ledgers 448000 to 511999
+    ├── FFF85EDF--500000.xdr.zst       <- ledger 500000
+    └── ...
+```
+
+- Each partition directory and file name starts with `0xFFFFFFFF` minus its
+  first ledger, as 8 uppercase hex digits, so newer ledgers sort first. The
+  decimal ledger range follows the `--`.
+- Each `.xdr.zst` file is a zstd-compressed XDR `LedgerCloseMetaBatch`. When
+  Galexie is set to write more than one ledger per file, the file name carries
+  the batch range, as in `FFF85EDF--500000-500063.xdr.zst`.
+- The ledgers per file and files per partition are whatever the Galexie export
+  used; backfill does not require particular values.
+
+### Running it
 
 With the same `DATABASE_URL` and `CONTRACT_IDS` used by the service, run:
 
 ```bash
 GALEXIE_DIR=/data/galexie cargo run -- backfill --from 500000 --to 500100
 ```
+
+`--from` and `--to` are inclusive ledger sequence numbers.
 
 Backfill uses the same `EventRepository::store_events` path as live ingestion,
 so repeating a range is safe: existing event IDs are ignored. It never writes
