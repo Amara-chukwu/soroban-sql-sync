@@ -291,4 +291,40 @@ mod tests {
         assert_eq!(fallback.ledger_seq, 99);
         assert!(fallback.data["error"].as_str().is_some());
     }
+
+    #[test]
+    fn test_scval_address_renders_every_address_variant_as_strkey() {
+        use stellar_xdr::{ClaimableBalanceId, MuxedEd25519Account, PoolId, PublicKey, Uint256};
+        let cases = [
+            (
+                ScAddress::Account(stellar_xdr::AccountId(PublicKey::PublicKeyTypeEd25519(
+                    Uint256([1; 32]),
+                ))),
+                'G',
+            ),
+            (ScAddress::Contract(ContractId(Hash([2; 32]))), 'C'),
+            (
+                ScAddress::MuxedAccount(MuxedEd25519Account {
+                    id: 42,
+                    ed25519: Uint256([3; 32]),
+                }),
+                'M',
+            ),
+            (
+                ScAddress::ClaimableBalance(ClaimableBalanceId::ClaimableBalanceIdTypeV0(Hash(
+                    [4; 32],
+                ))),
+                'B',
+            ),
+            (ScAddress::LiquidityPool(PoolId(Hash([5; 32]))), 'L'),
+        ];
+        for (addr, prefix) in cases {
+            // Round-trip through base64 XDR, as the listener delivers it.
+            let b64 = ScVal::Address(addr).to_xdr_base64(Limits::none()).unwrap();
+            let val = ScVal::from_xdr_base64(&b64, Limits::none()).unwrap();
+            let json = scval_to_json(&val).unwrap();
+            let s = json.as_str().unwrap();
+            assert!(s.starts_with(prefix), "{s} should start with {prefix}");
+        }
+    }
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run the ci.yml checks locally, area by area.
 # Usage: ./scripts/ci-local.sh <area...>
-# Areas: check fmt clippy test contract migrate
-#   all   check fmt clippy test contract, across the whole workspace
+# Areas: check fmt clippy test contract dashboard migrate
+#   all   check fmt clippy test contract dashboard, across the whole workspace
 #         (database tests run only if DATABASE_URL is set)
 #   full  all + migrate (needs PostgreSQL and sqlx-cli)
 #   fix   apply the auto-fixers (cargo fmt, clippy --fix)
@@ -53,6 +53,14 @@ run_contract() {
   step contract "stellar contract build --package event-emitter"; stellar contract build --package event-emitter
 }
 
+run_dashboard() {
+  cd "$ROOT/dashboard"
+  command -v npm >/dev/null || { echo "npm not found. Install Node 22.12+ or 24+."; exit 1; }
+  step dashboard "npm ci"; npm ci
+  step dashboard "npm run typecheck"; npm run typecheck
+  step dashboard "npm test"; npm test
+}
+
 run_migrate() {
   cd "$ROOT"
   command -v sqlx >/dev/null || {
@@ -70,13 +78,13 @@ run_fix() {
   step fix "cargo clippy --fix"; cargo clippy --workspace --all-targets --fix --allow-dirty --allow-staged
 }
 
-[ "$#" -gt 0 ] || { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ "$#" -gt 0 ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 for arg in "$@"; do
   case "$arg" in
-    all)  for a in check fmt clippy test contract; do area "$a" "run_$a"; done ;;
-    full) for a in check fmt clippy test contract migrate; do area "$a" "run_$a"; done ;;
-    check|fmt|clippy|test|contract|migrate|fix) area "$arg" "run_$arg" ;;
+    all)  for a in check fmt clippy test contract dashboard; do area "$a" "run_$a"; done ;;
+    full) for a in check fmt clippy test contract dashboard migrate; do area "$a" "run_$a"; done ;;
+    check|fmt|clippy|test|contract|dashboard|migrate|fix) area "$arg" "run_$arg" ;;
     *) echo "Unknown area: $arg"; exit 2 ;;
   esac
 done

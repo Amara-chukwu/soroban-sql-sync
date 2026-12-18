@@ -74,7 +74,7 @@ The listener's checkpoint. Always a single row (`id = 1`).
 | Column | Type | Notes |
 |--------|------|-------|
 | `id` | `SMALLINT` | Primary key, always 1 |
-| `cursor` | `TEXT` | RPC paging cursor, nullable; not used yet |
+| `cursor` | `TEXT` | Saved `getEvents` paging cursor, written with each batch; nullable |
 | `last_ledger` | `BIGINT` | Highest ledger the listener has processed |
 | `updated_at` | `TIMESTAMPTZ` | Last checkpoint write |
 
