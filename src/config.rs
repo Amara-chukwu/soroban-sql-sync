@@ -1,6 +1,6 @@
 use anyhow::{bail, Context, Result};
 use std::net::SocketAddr;
-use std::{env, fmt};
+use std::{env, fmt, path::PathBuf};
 
 #[derive(Clone)]
 pub struct Config {
@@ -8,6 +8,7 @@ pub struct Config {
     pub soroban_rpc_url: String,
     pub contract_ids: Vec<String>,
     pub api_addr: SocketAddr,
+    pub galexie_dir: Option<PathBuf>,
 }
 
 // Hand-written so `{:?}` never prints the database URL (it holds the password).
@@ -18,6 +19,7 @@ impl fmt::Debug for Config {
             .field("soroban_rpc_url", &self.soroban_rpc_url)
             .field("contract_ids", &self.contract_ids)
             .field("api_addr", &self.api_addr)
+            .field("galexie_dir", &self.galexie_dir)
             .finish()
     }
 }
@@ -47,12 +49,14 @@ impl Config {
             .unwrap_or_else(|_| "127.0.0.1:3000".to_string())
             .parse()
             .context("API_ADDR must be a valid socket address, e.g. 127.0.0.1:3000")?;
+        let galexie_dir = env::var_os("GALEXIE_DIR").map(PathBuf::from);
 
         Ok(Config {
             database_url,
             soroban_rpc_url,
             contract_ids,
             api_addr,
+            galexie_dir,
         })
     }
 }
@@ -87,6 +91,7 @@ mod tests {
             soroban_rpc_url: "https://example.org".to_string(),
             contract_ids: vec!["CA123".to_string()],
             api_addr: "127.0.0.1:3000".parse().unwrap(),
+            galexie_dir: None,
         };
         let out = format!("{cfg:?}");
         assert!(!out.contains("s3cret"));

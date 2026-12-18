@@ -11,6 +11,9 @@ normalized into the same `DecodedEvent.event_type` values.
 - Asset identifiers use canonical Stellar asset codes when available.
 - Account identifiers are contract addresses serialized by the Soroban runtime.
 - Amounts are signed 128-bit integer token units.
+- `ScAddress` values are rendered as their strkey form: accounts (`G...`),
+  contracts (`C...`), muxed accounts (`M...`), claimable balances (`B...`),
+  and liquidity pools (`L...`).
 - Slippage and prices are represented in basis points or integer token units;
   contracts must not emit floating point values.
 

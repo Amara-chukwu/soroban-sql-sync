@@ -2,7 +2,7 @@ use crate::types::{DecodedEvent, RawEvent};
 use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use soroban_sdk::xdr::{
+use stellar_xdr::curr::{
     ContractEvent, ContractEventBody, Int128Parts, Limits, ReadXdr, ScVal, UInt128Parts,
 };
 use thiserror::Error;
@@ -206,7 +206,10 @@ impl Default for XdrDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::xdr::{Hash, ScAddress, ScBytes, ScSymbol, ScVec, VecM, WriteXdr};
+    use stellar_xdr::curr::{
+        ClaimableBalanceId, Hash, MuxedEd25519Account, PoolId, ScAddress, ScBytes, ScSymbol, ScVec,
+        Uint256, VecM, WriteXdr,
+    };
 
     #[test]
     fn test_decode_symbol_address_integers_bytes_and_vec() {
@@ -251,6 +254,23 @@ mod tests {
         assert_eq!(decoded.data["value"][0], json!("500000"));
         assert_eq!(decoded.data["value"][1], json!("999999"));
         assert_eq!(decoded.data["value"][2], json!("deadbeef"));
+    }
+
+    #[test]
+    fn test_decode_all_legacy_sc_address_strkeys() {
+        let hash = Hash([7_u8; 32]);
+        let addresses = [
+            ScAddress::MuxedAccount(MuxedEd25519Account {
+                id: 1,
+                ed25519: Uint256([7_u8; 32]),
+            }),
+            ScAddress::ClaimableBalance(ClaimableBalanceId::ClaimableBalanceIdTypeV0(hash.clone())),
+            ScAddress::LiquidityPool(PoolId(hash)),
+        ];
+        for address in addresses {
+            let value = scval_to_json(&ScVal::Address(address)).unwrap();
+            assert!(matches!(value, Value::String(ref value) if value.len() > 1));
+        }
     }
 
     #[test]
