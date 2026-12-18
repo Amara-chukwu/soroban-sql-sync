@@ -936,6 +936,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40404c3f5f511ec4da6fe866ddf6a717c309fdbb69fbbad7b0f3edab8f2e835f"
 
 [[package]]
+name = "event-emitter"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "event-listener"
 version = "5.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2723,9 +2730,9 @@ dependencies = [
  "dotenvy",
  "serde",
  "serde_json",
- "soroban-sdk",
  "sqlx",
  "stellar-rpc-client",
+ "stellar-xdr 22.1.0",
  "thiserror 2.0.21",
  "tokio",
  "tower 0.5.3",

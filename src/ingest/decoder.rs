@@ -2,7 +2,7 @@ use crate::types::{DecodedEvent, RawEvent};
 use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use soroban_sdk::xdr::{
+use stellar_xdr::curr::{
     ContractEvent, ContractEventBody, Int128Parts, Limits, ReadXdr, ScVal, UInt128Parts,
 };
 use thiserror::Error;
@@ -206,7 +206,7 @@ impl Default for XdrDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::xdr::{Hash, ScAddress, ScBytes, ScSymbol, ScVec, VecM, WriteXdr};
+    use stellar_xdr::curr::{Hash, ScAddress, ScBytes, ScSymbol, ScVec, VecM, WriteXdr};
 
     #[test]
     fn test_decode_symbol_address_integers_bytes_and_vec() {
