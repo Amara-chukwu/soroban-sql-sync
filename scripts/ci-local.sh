@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Run the ci.yml checks locally, area by area.
 # Usage: ./scripts/ci-local.sh <area...>
-# Areas: check fmt clippy test contract dashboard migrate
+# Areas: check fmt clippy test contract dashboard migrate docker
 #   all   check fmt clippy test contract dashboard, across the whole workspace
 #         (database tests run only if DATABASE_URL is set)
 #   full  all + migrate (needs PostgreSQL and sqlx-cli)
+#   docker  build the image (needs Docker); not part of all or full
 #   fix   apply the auto-fixers (cargo fmt, clippy --fix)
 # migrate uses $DATABASE_URL, or a local default matching ci.yml.
 # Source of truth is .github/workflows/ci.yml. If this file disagrees with it, ci.yml wins.
@@ -72,19 +73,25 @@ run_migrate() {
   step migrate "sqlx migrate run"; sqlx migrate run
 }
 
+run_docker() {
+  cd "$ROOT"
+  command -v docker >/dev/null || { echo "docker not found."; exit 1; }
+  step docker "docker build --tag soroban-sql-sync ."; docker build --tag soroban-sql-sync .
+}
+
 run_fix() {
   cd "$ROOT"
   step fix "cargo fmt --all"; cargo fmt --all
   step fix "cargo clippy --fix"; cargo clippy --workspace --all-targets --fix --allow-dirty --allow-staged
 }
 
-[ "$#" -gt 0 ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ "$#" -gt 0 ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 for arg in "$@"; do
   case "$arg" in
     all)  for a in check fmt clippy test contract dashboard; do area "$a" "run_$a"; done ;;
     full) for a in check fmt clippy test contract dashboard migrate; do area "$a" "run_$a"; done ;;
-    check|fmt|clippy|test|contract|dashboard|migrate|fix) area "$arg" "run_$arg" ;;
+    check|fmt|clippy|test|contract|dashboard|migrate|docker|fix) area "$arg" "run_$arg" ;;
     *) echo "Unknown area: $arg"; exit 2 ;;
   esac
 done

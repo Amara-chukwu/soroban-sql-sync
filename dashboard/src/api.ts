@@ -29,7 +29,11 @@ export function apiBaseUrl(env: ImportMetaEnv = import.meta.env): string {
   return (configured || '/api').replace(/\/+$/, '');
 }
 
-async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
+async function getJson(
+  path: string,
+  signal?: AbortSignal,
+  acceptBody: (body: unknown) => boolean = () => false,
+): Promise<unknown> {
   const url = `${apiBaseUrl()}${path}`;
   let response: Response;
   try {
@@ -40,7 +44,7 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
   }
 
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
+  if (!response.ok && !acceptBody(body)) {
     // The API answers errors with `{ "error": "...", "code": "..." }`.
     const message =
       isRecord(body) && typeof body.error === 'string'
@@ -52,14 +56,9 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
-  const body = await getJson('/health', signal);
-  if (
-    !isRecord(body) ||
-    typeof body.status !== 'string' ||
-    typeof body.database !== 'string' ||
-    typeof body.ingestion !== 'string' ||
-    !(body.latest_ledger === null || body.latest_ledger === undefined || typeof body.latest_ledger === 'number')
-  ) {
+  // An indexer without its database answers 503 with a normal health body.
+  const body = await getJson('/health', signal, isHealthBody);
+  if (!isHealthBody(body)) {
     throw new ApiRequestError('The /health response is not in the expected format', null);
   }
   return {
@@ -68,6 +67,16 @@ export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
     ingestion: body.ingestion,
     latest_ledger: typeof body.latest_ledger === 'number' ? body.latest_ledger : null,
   };
+}
+
+function isHealthBody(body: unknown): body is Omit<Health, 'latest_ledger'> & { latest_ledger?: number | null } {
+  return (
+    isRecord(body) &&
+    typeof body.status === 'string' &&
+    typeof body.database === 'string' &&
+    typeof body.ingestion === 'string' &&
+    (body.latest_ledger === null || body.latest_ledger === undefined || typeof body.latest_ledger === 'number')
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

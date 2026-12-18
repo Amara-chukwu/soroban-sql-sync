@@ -8,4 +8,4 @@ pub mod listener;
 #[allow(unused_imports)]
 pub use decoder::XdrDecoder;
 #[allow(unused_imports)]
-pub use listener::EventListener;
+pub use listener::{EventListener, ListenerStatus};

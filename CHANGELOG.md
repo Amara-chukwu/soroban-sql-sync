@@ -9,16 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Dockerfile` and `docker-compose.yml` to run the indexer and PostgreSQL 17 locally; CI builds the image and checks that the containers become healthy (#38).
+- `CORS_ALLOWED_ORIGINS` lets browser apps on the listed origins call the REST API (#36).
 - Web dashboard app in `dashboard/` with an indexer health widget (#72).
 - CI builds the sample contract with `stellar contract build`, and runs check, clippy and test across the whole workspace (#68).
 
 ### Changed
 
+- The release profile is tuned for a server (`opt-level = 3`, unwinding panics), and a panic in a request handler returns a 500 instead of stopping the process (#35).
 - The sample event emitter is its own workspace crate, `contracts/event-emitter`, and the indexer no longer depends on `soroban-sdk` (#67, #69).
 - Update serde, chrono and the GitHub Actions dependency group (#82, #84, #85).
 
 ### Fixed
 
+- `GET /health` checks the database and the listener instead of returning fixed values, and answers 503 when the database is unavailable (#23).
 - The listener pages `getEvents` with the RPC cursor, so a ledger with more events than one page is read completely, including across restarts (#65).
 - The first `startLedger` is clamped to the RPC's ledger range. An empty poll no longer fails the next one, and a checkpoint older than the retention window resumes from the oldest ledger with a warning (#66).
 - Docs that no longer matched the code: the CONTRIBUTING commit format and the `RUST_LOG` note in `.env.example` (#83).

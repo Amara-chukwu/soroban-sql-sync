@@ -2,9 +2,8 @@ import type { HealthState } from '../useHealth';
 
 type Tone = 'good' | 'warn' | 'bad' | 'neutral';
 
-// Values the API reports today ("ok", "connected", "idle") plus the ones a
-// real health check is expected to add (#23). Anything else is shown as-is
-// with a neutral colour.
+// Values the API reports, plus a few likely synonyms. Anything else is shown
+// as-is with a neutral colour.
 const TONES: Record<string, Tone> = {
   ok: 'good',
   healthy: 'good',
@@ -16,6 +15,8 @@ const TONES: Record<string, Tone> = {
   degraded: 'warn',
   lagging: 'warn',
   stalled: 'bad',
+  stopped: 'bad',
+  unavailable: 'bad',
   error: 'bad',
   failed: 'bad',
   down: 'bad',

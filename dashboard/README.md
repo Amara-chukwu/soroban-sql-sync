@@ -39,9 +39,10 @@ Copy `.env.example` to `.env` to keep settings between runs.
 | `INDEXER_URL` | `npm run dev` only | `http://localhost:3000` | Where the dev server proxies `/api` to when `VITE_API_URL` is unset. |
 
 Setting `VITE_API_URL` makes the browser call the indexer directly from another
-origin, which needs the indexer to allow it with CORS (#36). Until then, use the
-dev proxy, or serve the built app and the API from the same origin behind a
-reverse proxy that maps `/api` to the indexer.
+origin. Add the dashboard's origin to the indexer's `CORS_ALLOWED_ORIGINS`, e.g.
+`CORS_ALLOWED_ORIGINS=https://dashboard.example.com`. Without CORS, use the dev
+proxy, or serve the built app and the API from the same origin behind a reverse
+proxy that maps `/api` to the indexer.
 
 ## Build and test
 
@@ -57,8 +58,8 @@ npm run typecheck
 **Indexer health**, from `GET /health`:
 
 - `status`, `database` and `ingestion`, each coloured by value: green for
-  healthy values such as `ok` and `connected`, amber for `idle` or `degraded`,
-  red for failures such as `disconnected`. Values it does not know are shown
+  healthy values such as `ok` and `connected`, amber for `degraded`,
+  red for failures such as `stalled` or `unavailable`. Values it does not know are shown
   as-is in grey.
 - `latest_ledger`, the highest ledger stored, or "none yet".
 - A loading state while the request runs, and an error state with the API's

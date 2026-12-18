@@ -190,6 +190,24 @@ jobs:
       - name: Build
         run: npm run build
 
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: cp .env.example .env && docker compose build
+      # --wait fails unless both containers pass their health checks.
+      - name: Start PostgreSQL and the app
+        run: docker compose up --detach --wait --wait-timeout 120
+      - name: The API answers on /health
+        run: curl --fail --silent --show-error http://127.0.0.1:3000/health
+      - name: The app runs as non-root
+        run: test "$(docker compose exec -T app id -u)" -ne 0
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+
   migrate:
     name: sqlx migrate (dry-run)
     runs-on: ubuntu-latest

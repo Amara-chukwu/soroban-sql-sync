@@ -1,0 +1,9 @@
+# Only what `cargo build` needs goes into the build context.
+*
+!Cargo.toml
+!Cargo.lock
+!src/
+!migrations/
+!contracts/
+**/target/
+**/.env*

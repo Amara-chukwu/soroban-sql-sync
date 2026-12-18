@@ -33,8 +33,8 @@ Goal: index live events from a Soroban RPC endpoint into PostgreSQL.
 Goal: make indexed data easy to read.
 
 - [x] REST API: `GET /health` and `GET /events/:contract_id` with pagination and filters ([#4](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/4))
-- [ ] `/health` reports real database and ingestion status ([#23](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/23))
-- [ ] Configurable CORS for browser clients ([#36](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/36))
+- [x] `/health` reports real database and ingestion status ([#23](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/23))
+- [x] Configurable CORS for browser clients ([#36](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/36))
 - [ ] Web dashboard showing sync status and recent events ([#37](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/37))
   - [x] App setup with a health widget ([#72](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/72))
   - [ ] Events table with contract picker and paging ([#73](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/73))
@@ -51,11 +51,11 @@ Goal: make indexed data easy to read.
   - [ ] Backfill command over a ledger range ([#78](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/78))
   - [ ] Document backfill setup ([#79](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/79))
 - [ ] Prometheus metrics endpoint ([#39](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/39))
-- [ ] Dockerfile and Docker Compose setup for local development ([#38](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/38))
+- [x] Dockerfile and Docker Compose setup for local development ([#38](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/38))
 - [ ] `RUST_LOG` controls log verbosity ([#34](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/34))
 - [x] Configuration reference table in the README ([#44](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/44))
 - [ ] Tests for the config error paths ([#43](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/43))
-- [ ] Server-appropriate release build profile ([#35](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/35))
+- [x] Server-appropriate release build profile ([#35](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/35))
 - [ ] Load testing with many contracts
 - [x] Sample contract in its own crate ([#16](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/16))
   - [x] Move the event emitter into its own workspace crate ([#67](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/67))

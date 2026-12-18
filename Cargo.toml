@@ -30,6 +30,11 @@ thiserror = "2.0"
 async-trait = "0.1"
 axum = "0.8"
 tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["catch-panic", "cors"] }
+
+[dev-dependencies]
+# Paused time in tests.
+tokio = { version = "1.0", features = ["test-util"] }
 
 [workspace]
 # The indexer is the root package. Sample contracts are separate crates so the
@@ -38,14 +43,23 @@ members = [".", "contracts/event-emitter"]
 resolver = "2"
 
 # Cargo reads profiles only from the workspace root, so this applies to every
-# member. These are the settings Soroban contracts need (small, panic=abort,
-# overflow checks); a separate profile for the indexer is tracked in #35.
+# member. These are settings for a long-running server.
 [profile.release]
-opt-level = "z"
+# Optimise for speed; binary size does not matter on a server.
+opt-level = 3
+# Panic on integer overflow instead of silently storing a wrapped value.
 overflow-checks = true
+# Optimise across crates. Slower to build, faster to run.
 lto = true
+# One codegen unit per crate gives the optimiser the most to work with.
 codegen-units = 1
-panic = "abort"
+# `panic` is left at its default, "unwind": the API turns a panic in a request
+# handler into a 500. With "abort", one panic would kill the API and listener.
+
+# The sample contract is deployed on-chain, where size costs fees. `panic` needs
+# no override: the wasm32v1-none target always aborts.
+[profile.release.package.event-emitter]
+opt-level = "z"
 
 [[bin]]
 name = "soroban-sql-sync"

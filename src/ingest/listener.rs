@@ -6,9 +6,10 @@ use anyhow::Result;
 use async_trait::async_trait;
 use sqlx::PgPool;
 use std::future::Future;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use stellar_rpc_client::{Client, Event, EventStart, EventType, GetEventsResponse};
-use tokio::time::sleep;
+use tokio::time::{sleep, Instant};
 use tracing::{error, info, warn};
 
 const DEFAULT_POLL_INTERVAL_MS: u64 = 5_000;
@@ -172,8 +173,48 @@ impl ListenerState {
     }
 }
 
+/// Whether the listener is running in this process, shared with `/health`.
+#[derive(Debug, Clone, Default)]
+pub struct ListenerStatus {
+    started_at: Arc<Mutex<Option<Instant>>>,
+}
+
+impl ListenerStatus {
+    /// How long the listener has been running, or `None` when it is not.
+    pub fn running_for(&self) -> Option<Duration> {
+        self.started_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .map(|started_at| started_at.elapsed())
+    }
+
+    /// Reports the listener as running until the returned guard is dropped,
+    /// however the listener ends.
+    pub fn mark_running(&self) -> RunningGuard {
+        self.set(Some(Instant::now()));
+        RunningGuard(self.clone())
+    }
+
+    fn set(&self, started_at: Option<Instant>) {
+        *self
+            .started_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = started_at;
+    }
+}
+
+#[must_use = "the listener is reported as stopped once the guard is dropped"]
+pub struct RunningGuard(ListenerStatus);
+
+impl Drop for RunningGuard {
+    fn drop(&mut self) {
+        self.0.set(None);
+    }
+}
+
 pub struct EventListener {
     config: Config,
+    status: ListenerStatus,
     pool: Option<PgPool>,
     poll_interval: Duration,
     base_backoff_ms: u64,
@@ -185,6 +226,7 @@ impl EventListener {
     pub fn new(config: Config) -> Self {
         Self {
             config,
+            status: ListenerStatus::default(),
             pool: None,
             poll_interval: Duration::from_millis(DEFAULT_POLL_INTERVAL_MS),
             base_backoff_ms: DEFAULT_BASE_BACKOFF_MS,
@@ -195,6 +237,12 @@ impl EventListener {
 
     pub fn with_pool(mut self, pool: PgPool) -> Self {
         self.pool = Some(pool);
+        self
+    }
+
+    /// Reports whether the listener is running through `status`.
+    pub fn with_status(mut self, status: ListenerStatus) -> Self {
+        self.status = status;
         self
     }
 
@@ -388,6 +436,7 @@ impl EventListener {
         );
 
         let client = Client::new(&self.config.soroban_rpc_url)?;
+        let _running = self.status.mark_running();
         let mut state = ListenerState::default();
         let mut consecutive_failures: u32 = 0;
         tokio::pin!(shutdown);
@@ -450,7 +499,6 @@ pub fn compute_backoff(attempt: u32, base_ms: u64, max_ms: u64) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
 
     const CONTRACT: &str = "CCONTRACT1";
 
@@ -819,6 +867,20 @@ mod tests {
         assert_eq!(stored, 15);
     }
 
+    #[tokio::test]
+    async fn status_is_running_only_while_the_listener_runs() {
+        let status = ListenerStatus::default();
+        assert_eq!(status.running_for(), None);
+
+        let listener = EventListener::new(sample_config()).with_status(status.clone());
+        let seen = status.clone();
+        listener
+            .run(async move { assert!(seen.running_for().is_some()) })
+            .await
+            .unwrap();
+        assert_eq!(status.running_for(), None);
+    }
+
     fn sample_config() -> Config {
         Config {
             database_url: "postgres://localhost/soroban_sql_sync_test".to_string(),
@@ -826,6 +888,7 @@ mod tests {
             contract_ids: vec!["CCONTRACT1".to_string(), "CCONTRACT2".to_string()],
             api_addr: "127.0.0.1:3000".parse().unwrap(),
             galexie_dir: None,
+            cors_allowed_origins: vec![],
         }
     }
 

@@ -111,6 +111,33 @@ so repeating a range is safe: existing event IDs are ignored. It never writes
 - [sqlx](https://github.com/transact-rs/sqlx) for PostgreSQL access and migrations
 - [axum](https://github.com/tokio-rs/axum) for the REST API
 
+## Docker quickstart
+
+With Docker and Docker Compose, you need neither Rust nor PostgreSQL:
+
+```bash
+git clone https://github.com/ExcelDsigN-tech/soroban-sql-sync.git
+cd soroban-sql-sync
+
+cp .env.example .env
+# Edit .env: set CONTRACT_IDS to your contracts
+
+docker compose up --build
+curl http://127.0.0.1:3000/health
+```
+
+This starts PostgreSQL 17 and the indexer, which applies the migrations. The first build compiles every dependency and takes several minutes.
+
+The app reads `.env`, except for `DATABASE_URL` and `API_ADDR`, which Compose sets itself. Compose also reads these optional settings from `.env`:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `API_PORT` | `3000` | Port on your machine for the REST API |
+| `POSTGRES_PORT` | `5432` | Port on your machine for PostgreSQL; change it if 5432 is taken |
+| `POSTGRES_PASSWORD` | `password` | Database password. Use only letters and digits, because it becomes part of a URL. It is applied when the database volume is first created |
+
+Both ports are only reachable from your machine. `docker compose down` stops everything and keeps the data; `docker compose down --volumes` also deletes the database.
+
 ## Getting started
 
 ### Prerequisites
@@ -152,10 +179,11 @@ Every setting is read from the environment by `src/config.rs`. [`.env.example`](
 | `SOROBAN_RPC_URL` | Yes | — | Soroban RPC endpoint URL | `https://soroban-testnet.stellar.org` |
 | `CONTRACT_IDS` | Yes | — | Comma-separated contract IDs; whitespace is trimmed and empty entries are dropped | `CA123456789ABCDEF,CA987654321FEDCBA` |
 | `API_ADDR` | No | `127.0.0.1:3000` | Socket address, `host:port` | `0.0.0.0:3000` |
+| `CORS_ALLOWED_ORIGINS` | No | empty (no CORS headers) | Comma-separated browser origins, each `scheme://host[:port]` without a path, trailing slash or wildcard | `http://localhost:5173,https://dashboard.example.com` |
 | `GALEXIE_DIR` | No | — | Root of a SEP-54 Galexie store (`.xdr.zst` files) | `/data/ledger-meta-store/data` |
 | `RUST_LOG` | No | — | `tracing` filter level | `info` |
 
-A missing `DATABASE_URL`, `SOROBAN_RPC_URL` or `CONTRACT_IDS` stops start-up with an error that names the variable, and `CONTRACT_IDS` must contain at least one ID; a list of only commas is rejected. `API_ADDR` must parse as a socket address, or start-up fails.
+A missing `DATABASE_URL`, `SOROBAN_RPC_URL` or `CONTRACT_IDS` stops start-up with an error that names the variable, and `CONTRACT_IDS` must contain at least one ID; a list of only commas is rejected. `API_ADDR` must parse as a socket address and every entry in `CORS_ALLOWED_ORIGINS` must be an origin, or start-up fails.
 
 `RUST_LOG` is listed for completeness: it is present in `.env.example`, but it has no effect until [#34](https://github.com/ExcelDsigN-tech/soroban-sql-sync/issues/34) is fixed.
 
@@ -180,7 +208,16 @@ SIGINT (Ctrl+C) and SIGTERM (what Docker and Kubernetes send) stop both cleanly.
 
 ### `GET /health`
 
-Returns API, database, ingestion, and latest synced ledger status.
+Reports the real state of the database and the event listener.
+
+| Field | Values |
+|-------|--------|
+| `status` | `ok`; `degraded` when ingestion is stalled or stopped; `unavailable` when the database is |
+| `database` | `connected`, or `unavailable` when it does not answer within 2 seconds |
+| `ingestion` | `running`; `stalled` when the listener has not saved a checkpoint for 60 seconds, for example because the RPC is failing; `stopped` when the listener is not running |
+| `latest_ledger` | Highest ledger with stored events, or `null` when there is none or the database is unavailable |
+
+The response is `503 Service Unavailable` when the database is unavailable and `200 OK` otherwise, because stored events can still be read while ingestion is stalled. To alert on ingestion, check the `ingestion` field.
 
 Example response:
 
@@ -188,7 +225,7 @@ Example response:
 {
   "status": "ok",
   "database": "connected",
-  "ingestion": "idle",
+  "ingestion": "running",
   "latest_ledger": 123456
 }
 ```
@@ -247,6 +284,10 @@ Error responses use a consistent JSON shape:
 
 Every response carries an `x-correlation-id` header. Send your own value in that header to trace a request through the logs.
 
+### Calling the API from a browser
+
+A browser app on another origin can only read the API if that origin is listed in `CORS_ALLOWED_ORIGINS`. Listed origins may send `GET` requests and read the `x-correlation-id` response header; other origins get no CORS headers. The list is empty by default. Clients that are not browsers are not affected.
+
 ## Project layout
 
 ```
@@ -262,6 +303,8 @@ contracts/
   event-emitter/ sample Soroban contract that emits the canonical events
                  (its own workspace crate; see docs/event-schema.md to build it)
 migrations/      SQL migrations
+Dockerfile, docker-compose.yml
+                 container image and local setup with PostgreSQL
 docs/            event schema spec (event-schema.md)
 fixtures/        sample event fixtures
 scripts/         ci-local.sh, runs the CI checks locally

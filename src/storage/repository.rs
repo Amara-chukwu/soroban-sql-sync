@@ -3,6 +3,7 @@ use crate::types::{DecodedEvent, RawEvent};
 use anyhow::Result;
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, QueryBuilder};
+use std::time::Duration;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EventFilters {
@@ -97,6 +98,24 @@ impl EventRepository {
             .fetch_one(&self.pool)
             .await?;
         Ok(row)
+    }
+
+    /// Checks that the database answers.
+    pub async fn ping(&self) -> Result<()> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+
+    /// Time since the listener last saved its checkpoint, which it does after
+    /// every successful poll. Measured by the database's clock, which also
+    /// wrote the timestamp.
+    pub async fn checkpoint_age(&self) -> Result<Option<Duration>> {
+        let seconds: Option<f64> = sqlx::query_scalar(
+            "SELECT EXTRACT(EPOCH FROM NOW() - updated_at)::float8 FROM sync_state WHERE id = 1",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(seconds.map(|seconds| Duration::from_secs_f64(seconds.max(0.0))))
     }
 
     /// Reads the listener checkpoint, if one was ever saved.
@@ -291,5 +310,28 @@ mod tests {
             .unwrap();
         assert_eq!(events.len(), 2);
         assert_eq!(repo.get_latest_ledger().await.unwrap(), Some(121));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "needs PostgreSQL: set DATABASE_URL"]
+    async fn checkpoint_age_is_the_time_since_the_last_save(pool: PgPool) {
+        let repo = EventRepository::new(pool.clone());
+        repo.ping().await.unwrap();
+        assert_eq!(repo.checkpoint_age().await.unwrap(), None);
+
+        let checkpoint = SyncCheckpoint {
+            last_ledger: 120,
+            cursor: None,
+        };
+        repo.store_batch(&[], Some(&checkpoint)).await.unwrap();
+        let age = repo.checkpoint_age().await.unwrap().unwrap();
+        assert!(age < Duration::from_secs(60), "{age:?}");
+
+        sqlx::query("UPDATE sync_state SET updated_at = NOW() - INTERVAL '10 minutes'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let age = repo.checkpoint_age().await.unwrap().unwrap();
+        assert!(age >= Duration::from_secs(600), "{age:?}");
     }
 }

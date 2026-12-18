@@ -53,6 +53,12 @@ describe('fetchHealth', () => {
     await expect(fetchHealth()).resolves.toMatchObject({ latest_ledger: null });
   });
 
+  it('returns the health body of a 503 when the database is unavailable', async () => {
+    const body = { status: 'unavailable', database: 'unavailable', ingestion: 'stalled', latest_ledger: null };
+    vi.stubGlobal('fetch', respond(503, body));
+    await expect(fetchHealth()).resolves.toEqual(body);
+  });
+
   it('surfaces the API error message', async () => {
     vi.stubGlobal(
       'fetch',
