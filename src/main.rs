@@ -17,6 +17,11 @@ async fn main() -> Result<()> {
     // Load .env if present; real environment variables take precedence.
     dotenvy::dotenv().ok();
 
+    if std::env::args().nth(1).as_deref() == Some("backfill") {
+        tracing_subscriber::fmt::init();
+        return ingest::backfill::run(&std::env::args().skip(2).collect::<Vec<_>>()).await;
+    }
+
     // Initialize tracing
     tracing_subscriber::fmt::init();
 

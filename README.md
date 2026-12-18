@@ -29,7 +29,31 @@ Soroban SQL Sync aims to do that one job with as little setup as possible:
 | Custom pipelines over full ledger history | SDF's [Composable Data Platform](https://developers.stellar.org/docs/data/indexers/build-your-own/ingest-sdk) |
 | Your own contracts' events in your own Postgres, starting now | This project |
 
-Soroban SQL Sync indexes from the moment it starts. Backfilling events older than the RPC retention window is not supported yet.
+Soroban SQL Sync indexes from the moment it starts. Older events can be replayed
+from Galexie ledger-close metadata with the backfill command below.
+
+## Backfilling retained ledger data
+
+Export one JSON file per ledger into `GALEXIE_DIR`, for example
+`$GALEXIE_DIR/500000.json`:
+
+```json
+{
+  "ledger_seq": 500000,
+  "ledger_closed_at": "2025-01-01T00:00:00Z",
+  "xdr": "<base64 LedgerCloseMeta>"
+}
+```
+
+With the same `DATABASE_URL` and `CONTRACT_IDS` used by the service, run:
+
+```bash
+GALEXIE_DIR=/data/galexie cargo run -- backfill --from 500000 --to 500100
+```
+
+Backfill uses the same `EventRepository::store_events` path as live ingestion,
+so repeating a range is safe: existing event IDs are ignored. It never writes
+`sync_state`, allowing the live listener to continue from its own checkpoint.
 
 ## Stack
 
