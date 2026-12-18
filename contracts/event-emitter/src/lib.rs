@@ -1,7 +1,9 @@
 //! Minimal Soroban contract that emits each canonical event family.
 //!
 //! See `docs/event-schema.md` for the topic and payload contract consumed by
-//! the decoder layer.
+//! the indexer's decoder, and for how to build and deploy this contract.
+
+#![no_std]
 
 use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, Address, Env, String};
 

@@ -12,10 +12,9 @@ tokio = { version = "1.0", features = ["full"] }
 # Database logic (PostgreSQL)
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "macros", "chrono", "json"] }
 
-# Stellar & Soroban SDKs
-stellar-xdr = { version = "30.0.0", features = ["base64"] }
+# Stellar RPC client and the XDR types the decoder reads (#32).
 stellar-rpc-client = "30.0.0"
-soroban-sdk = "22.0.0"
+stellar-xdr = { version = "30.0.0", features = ["base64"] }
 
 # Utilities
 serde = { version = "1.0", features = ["derive"] }
@@ -30,9 +29,15 @@ async-trait = "0.1"
 axum = "0.8"
 tower = { version = "0.5", features = ["util"] }
 
-[dev-dependencies]
-soroban-sdk = { version = "22.0.0", features = ["testutils"] }
+[workspace]
+# The indexer is the root package. Sample contracts are separate crates so the
+# indexer binary does not compile contract code.
+members = [".", "contracts/event-emitter"]
+resolver = "2"
 
+# Cargo reads profiles only from the workspace root, so this applies to every
+# member. These are the settings Soroban contracts need (small, panic=abort,
+# overflow checks); a separate profile for the indexer is tracked in #35.
 [profile.release]
 opt-level = "z"
 overflow-checks = true

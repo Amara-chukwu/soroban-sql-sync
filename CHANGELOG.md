@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Web dashboard app in `dashboard/` with an indexer health widget (#72).
+- CI builds the sample contract with `stellar contract build`, and runs check, clippy and test across the whole workspace (#68).
+
+### Changed
+
+- The sample event emitter is its own workspace crate, `contracts/event-emitter`, and the indexer no longer depends on `soroban-sdk` (#67, #69).
+- Update serde, chrono and the GitHub Actions dependency group (#82, #84, #85).
+
+### Fixed
+
+- The listener pages `getEvents` with the RPC cursor, so a ledger with more events than one page is read completely, including across restarts (#65).
+- The first `startLedger` is clamped to the RPC's ledger range. An empty poll no longer fails the next one, and a checkpoint older than the retention window resumes from the oldest ledger with a warning (#66).
+- Docs that no longer matched the code: the CONTRIBUTING commit format and the `RUST_LOG` note in `.env.example` (#83).
+- Link the split sub-issues from ROADMAP and ARCHITECTURE (#80).
+
 ## [0.1.0] - 2026-12-15
 
 First release: the indexer reads contract events from a Soroban RPC, decodes them and stores them in PostgreSQL, and serves them through a REST API.
