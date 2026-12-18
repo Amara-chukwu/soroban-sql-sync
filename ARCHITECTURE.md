@@ -65,6 +65,15 @@ How values are encoded (128-bit integers as decimal strings, bytes as hex, addre
 
 `GET /events/{contract_id}` validates the query first (`page` at least 1, `page_size` 1 to 500, `from_ledger` not above `to_ledger`, no offset overflow), then runs a filtered select and a matching count. Every response carries an `x-correlation-id` header, taken from the request or generated, and errors use one JSON shape: `{error, code}`.
 
+### Backfill and live ingestion
+
+The `backfill` command reads Galexie ledger-close metadata, extracts events for
+the configured contracts, and sends them through the same `EventRepository`
+insert path as RPC ingestion. Event IDs are deterministic for their
+ledger/transaction/operation/event position, and the database conflict rule
+makes replaying a range idempotent. Backfill does not update `sync_state`, so it
+cannot move or overwrite the live listener checkpoint.
+
 ## Database
 
 Defined in `migrations/`; documented in [migrations/README.md](./migrations/README.md).
