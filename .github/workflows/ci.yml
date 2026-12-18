@@ -121,6 +121,9 @@ jobs:
       # The action's tag is the CLI version it installs.
       - name: Install stellar-cli
         uses: stellar/stellar-cli@60f7458e7ecffddf2f2d91dc6d0d2db4fab03ecc # v26.0.0
+        # The action reads the CLI version from the ref; pinned to a SHA it needs it spelled out.
+        with:
+          version: v26.0.0
       - name: Build the sample contract as a Soroban contract
         run: stellar contract build --package event-emitter
 
