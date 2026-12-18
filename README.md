@@ -39,20 +39,6 @@ Backfill reads ledger-close metadata straight from a
 data store, in the [SEP-54](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0054.md)
 layout Galexie writes. No conversion step is needed.
 
-> **Not yet on main.** Reading the Galexie store directly lands with #96.
-> Until then, `backfill` reads one JSON file per ledger from `GALEXIE_DIR`,
-> named `<ledger>.json`:
->
-> ```json
-> {
->   "ledger_seq": 500000,
->   "ledger_closed_at": "2025-01-01T00:00:00Z",
->   "xdr": "<base64 LedgerCloseMeta>"
-> }
-> ```
->
-> The `backfill` command below is the same for both.
-
 ### Where to point `GALEXIE_DIR`
 
 Set `GALEXIE_DIR` to the root of the store: the directory Galexie was
