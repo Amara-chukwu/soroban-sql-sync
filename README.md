@@ -102,6 +102,7 @@ Every setting is read from the environment by `src/config.rs`. [`.env.example`](
 | `SOROBAN_RPC_URL` | Yes | — | Soroban RPC endpoint URL | `https://soroban-testnet.stellar.org` |
 | `CONTRACT_IDS` | Yes | — | Comma-separated contract IDs; whitespace is trimmed and empty entries are dropped | `CA123456789ABCDEF,CA987654321FEDCBA` |
 | `API_ADDR` | No | `127.0.0.1:3000` | Socket address, `host:port` | `0.0.0.0:3000` |
+| `GALEXIE_DIR` | No | — | Root of a SEP-54 Galexie store (`.xdr.zst` files) | `/data/ledger-meta-store/data` |
 | `RUST_LOG` | No | — | `tracing` filter level | `info` |
 
 A missing `DATABASE_URL`, `SOROBAN_RPC_URL` or `CONTRACT_IDS` stops start-up with an error that names the variable, and `CONTRACT_IDS` must contain at least one ID; a list of only commas is rejected. `API_ADDR` must parse as a socket address, or start-up fails.

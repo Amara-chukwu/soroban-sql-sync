@@ -2,6 +2,7 @@
 
 pub mod backfill;
 pub mod decoder;
+pub mod galexie;
 pub mod listener;
 
 #[allow(unused_imports)]
