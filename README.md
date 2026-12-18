@@ -192,6 +192,8 @@ Run the same checks CI runs:
 
 SIGINT (Ctrl+C) and SIGTERM (what Docker and Kubernetes send) stop both cleanly. If either task fails, the process logs the error and exits with a non-zero code.
 
+The machine-readable description of both routes is in [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1).
+
 ### `GET /health`
 
 Reports the real state of the database and the event listener.
@@ -256,6 +258,23 @@ Example response:
   ]
 }
 ```
+
+### `GET /metrics`
+
+Prometheus text format (`text/plain; version=0.0.4`), for scraping. The endpoint has no authentication, like the rest of the API; expose it only to your monitoring network.
+
+| Metric | Type | Meaning |
+|--------|------|---------|
+| `soroban_sync_latest_indexed_ledger` | gauge | Latest ledger the listener has indexed. Absent until the first poll succeeds |
+| `soroban_sync_rpc_latest_ledger` | gauge | Latest ledger the Soroban RPC reported. Absent until the RPC has answered |
+| `soroban_sync_ingestion_lag_ledgers` | gauge | `rpc_latest_ledger` minus `latest_indexed_ledger`, never below 0. Absent while either is unknown |
+| `soroban_sync_events_ingested_total` | counter | Contract events stored |
+| `soroban_sync_decode_errors_total` | counter | Events whose XDR payload could not be decoded (they are still stored as `decode_error` rows) |
+| `soroban_sync_rpc_errors_total` | counter | Failed Soroban RPC calls |
+| `soroban_sync_http_requests_total{method,route,status}` | counter | HTTP requests per route pattern, such as `/events/{contract_id}` |
+| `soroban_sync_http_request_duration_seconds{route}` | histogram | HTTP request latency, with buckets from 5 ms to 5 s |
+
+Requests that match no route (a 404) are not counted. Counters start at zero when the process starts. A lag that keeps growing, or `soroban_sync_rpc_errors_total` rising while `soroban_sync_events_ingested_total` is flat, means ingestion is stuck.
 
 ### Errors
 

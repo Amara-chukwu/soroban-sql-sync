@@ -3,6 +3,7 @@
 mod api;
 mod config;
 mod ingest;
+mod metrics;
 mod storage;
 mod types;
 

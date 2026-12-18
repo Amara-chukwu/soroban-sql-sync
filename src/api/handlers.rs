@@ -1,6 +1,7 @@
 use crate::{
     api::errors::ApiError,
     ingest::ListenerStatus,
+    metrics::METRICS,
     storage::{ContractEvent, EventFilters, EventRepository},
     types::HealthResponse,
 };
@@ -8,8 +9,8 @@ use anyhow::Result;
 use async_trait::async_trait;
 use axum::{
     body::Body,
-    extract::{Path, Query, State},
-    http::{HeaderName, HeaderValue, Method, Request, StatusCode},
+    extract::{MatchedPath, Path, Query, State},
+    http::{header, HeaderName, HeaderValue, Method, Request, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
@@ -23,7 +24,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Arc,
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tower_http::{
     catch_panic::CatchPanicLayer,
@@ -125,6 +126,10 @@ pub fn create_router_with_store(
     let router = Router::new()
         .route("/health", get(health))
         .route("/events/{contract_id}", get(events_by_contract))
+        .route("/metrics", get(metrics))
+        // Only runs for matched routes, where the route pattern is known; that keeps the
+        // `route` label to a handful of values however many contract ids are requested.
+        .route_layer(middleware::from_fn(http_metrics_middleware))
         // Inside the correlation-id layer, so a 500 from a panic is logged and
         // carries the header like any other response.
         .layer(CatchPanicLayer::custom(panic_response))
@@ -165,6 +170,34 @@ struct EventListResponse {
     page: i64,
     page_size: i64,
     events: Vec<ContractEvent>,
+}
+
+/// Prometheus text exposition of the listener, decoder and HTTP metrics.
+async fn metrics() -> impl IntoResponse {
+    (
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        METRICS.render(),
+    )
+}
+
+async fn http_metrics_middleware(request: Request<Body>, next: Next) -> Response {
+    let method = request.method().to_string();
+    let route = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or_else(|| "unmatched".to_string(), |path| path.as_str().to_string());
+    let started = Instant::now();
+    let response = next.run(request).await;
+    METRICS.observe_request(
+        &method,
+        &route,
+        response.status().as_u16(),
+        started.elapsed(),
+    );
+    response
 }
 
 /// Reports the real state of the database and the listener. Only an unreachable
@@ -755,5 +788,133 @@ mod tests {
         let body = json_body(response).await;
         assert_eq!(body["code"], "bad_request");
         assert_eq!(body["error"], "page must be greater than or equal to 1");
+    }
+
+    async fn get_events_status(router: Router, query: &str) -> Response {
+        router
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/events/contract-a?{query}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn events_route_rejects_page_sizes_outside_1_to_500() {
+        for page_size in ["0", "501", "-1"] {
+            let response =
+                get_events_status(test_router(vec![]), &format!("page_size={page_size}")).await;
+            assert_eq!(
+                response.status(),
+                StatusCode::BAD_REQUEST,
+                "page_size={page_size}"
+            );
+            let body = json_body(response).await;
+            assert_eq!(body["code"], "bad_request");
+            assert_eq!(body["error"], "page_size must be between 1 and 500");
+        }
+    }
+
+    #[tokio::test]
+    async fn events_route_accepts_the_page_size_limits() {
+        for page_size in ["1", "500"] {
+            let response =
+                get_events_status(test_router(vec![]), &format!("page_size={page_size}")).await;
+            assert_eq!(response.status(), StatusCode::OK, "page_size={page_size}");
+        }
+    }
+
+    #[tokio::test]
+    async fn events_route_rejects_a_ledger_range_that_runs_backwards() {
+        let response = get_events_status(test_router(vec![]), "from_ledger=20&to_ledger=10").await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = json_body(response).await;
+        assert_eq!(body["code"], "bad_request");
+        assert_eq!(
+            body["error"],
+            "from_ledger must be less than or equal to to_ledger"
+        );
+
+        // equal bounds are a valid single-ledger query
+        let response = get_events_status(test_router(vec![]), "from_ledger=10&to_ledger=10").await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn events_route_rejects_a_page_that_overflows_the_offset() {
+        let response = get_events_status(
+            test_router(vec![]),
+            &format!("page={}&page_size=500", i64::MAX),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = json_body(response).await;
+        assert_eq!(body["code"], "bad_request");
+        assert_eq!(
+            body["error"],
+            "page and page_size produce an invalid offset"
+        );
+    }
+
+    // axum rejects an unparsable number before the handler runs, so this 400 is
+    // axum's plain-text body, not the documented JSON error shape.
+    #[tokio::test]
+    async fn events_route_rejects_a_non_numeric_page() {
+        let response = get_events_status(test_router(vec![]), "page=abc").await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn metrics_route_serves_prometheus_text_and_counts_requests() {
+        let router = test_router(vec![]);
+        let health = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(health.status(), StatusCode::OK);
+
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri("/metrics")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .starts_with("text/plain; version=0.0.4"));
+        let bytes = body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+
+        for name in [
+            "soroban_sync_events_ingested_total",
+            "soroban_sync_decode_errors_total",
+            "soroban_sync_rpc_errors_total",
+            "soroban_sync_http_requests_total",
+            "soroban_sync_http_request_duration_seconds",
+        ] {
+            assert!(text.contains(&format!("# TYPE {name} ")), "{name}\n{text}");
+        }
+        assert!(
+            text.contains(
+                "soroban_sync_http_requests_total{method=\"GET\",route=\"/health\",status=\"200\"}"
+            ),
+            "{text}"
+        );
     }
 }

@@ -1,0 +1,244 @@
+openapi: 3.1.0
+info:
+  title: soroban-sql-sync API
+  version: 0.1.0
+  description: |
+    Read-only REST API over the Soroban contract events stored in PostgreSQL.
+    Written by hand from `src/api/handlers.rs` and the README; keep them in step.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Default `API_ADDR`
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: State of the database and the event listener
+      description: >-
+        `503` only when the database is unavailable. Stored events can still be
+        read while ingestion is stalled, so that case is `200` with
+        `status: degraded`.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Database reachable
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                database: connected
+                ingestion: running
+                latest_ledger: 123456
+        '503':
+          description: Database unavailable
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /events/{contract_id}:
+    get:
+      operationId: listContractEvents
+      summary: Indexed events of one contract, oldest ledger first
+      parameters:
+        - name: contract_id
+          in: path
+          required: true
+          description: Contract address. Surrounding whitespace is ignored; an empty value is a 400.
+          schema:
+            type: string
+        - name: page
+          in: query
+          description: 1-based page number.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          description: Items per page.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            maximum: 500
+            default: 50
+        - name: from_ledger
+          in: query
+          description: Lowest ledger to include. Must not be negative or above `to_ledger`.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: to_ledger
+          in: query
+          description: Highest ledger to include. Must not be negative.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: event_type
+          in: query
+          description: Only events of this type, such as `transfer`, `mint`, `swap` or `approve`. Blank values are ignored.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: One page of events
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+        '400':
+          description: >-
+            Invalid query: `page` below 1, `page_size` outside 1-500, `from_ledger`
+            above `to_ledger`, a negative ledger, or a `page` and `page_size` whose
+            offset overflows. A value that is not a number (such as `page=abc`) is
+            rejected by the web framework with a 400 and a plain-text body instead.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: page must be greater than or equal to 1
+                code: bad_request
+        '500':
+          description: Database error or a panic in the handler. The cause is logged, not returned.
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: An internal server error occurred
+                code: internal_error
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Prometheus metrics
+      description: Text exposition format 0.0.4. See the README for the metric names.
+      responses:
+        '200':
+          description: Metrics
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  parameters:
+    CorrelationId:
+      name: x-correlation-id
+      in: header
+      required: false
+      description: >-
+        Your own id for tracing the request through the logs. A blank value is
+        ignored and an id is generated.
+      schema:
+        type: string
+  headers:
+    CorrelationId:
+      description: The id sent in the request, or the one generated for it.
+      schema:
+        type: string
+  schemas:
+    Health:
+      type: object
+      required: [status, database, ingestion, latest_ledger]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, unavailable]
+          description: '`degraded` when ingestion is stalled or stopped; `unavailable` when the database is.'
+        database:
+          type: string
+          description: '`connected`, or `unavailable` when it does not answer within 2 seconds.'
+        ingestion:
+          type: string
+          description: >-
+            `running`; `stalled` when no checkpoint was saved for 60 seconds;
+            `stopped` when the listener is not running.
+        latest_ledger:
+          type: [integer, 'null']
+          format: int64
+          description: Highest ledger with stored events, or null when there is none or the database is unavailable.
+    EventList:
+      type: object
+      required: [contract_id, total, page, page_size, events]
+      properties:
+        contract_id:
+          type: string
+        total:
+          type: integer
+          format: int64
+          description: Events matching the filters, across all pages.
+        page:
+          type: integer
+          format: int64
+        page_size:
+          type: integer
+          format: int64
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractEvent'
+    ContractEvent:
+      type: object
+      required: [id, ledger_seq, tx_hash, contract_id, event_type, topics, data, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        ledger_seq:
+          type: integer
+          format: int64
+        tx_hash:
+          type: string
+        contract_id:
+          type: string
+        event_type:
+          type: [string, 'null']
+        topics:
+          type: [string, 'null']
+          description: JSON array of topics, encoded as a string.
+        data:
+          description: Decoded event payload; any JSON value, or null.
+        created_at:
+          type: string
+          format: date-time
+      example:
+        id: 1
+        ledger_seq: 123456
+        tx_hash: abc123
+        contract_id: CCONTRACT...
+        event_type: transfer
+        topics: '["transfer"]'
+        data:
+          amount: '10000000'
+        created_at: '2026-01-01T00:00:00Z'
+    Error:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+          description: Message safe to show to people.
+        code:
+          type: string
+          enum: [bad_request, not_found, internal_error]

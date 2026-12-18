@@ -53,6 +53,7 @@ impl XdrDecoder {
         match self.decode(raw) {
             Ok(decoded) => decoded,
             Err(err) => {
+                crate::metrics::METRICS.decode_error();
                 warn!(
                     ledger_seq = raw.ledger_seq,
                     tx_hash = %raw.tx_hash,
@@ -326,5 +327,23 @@ mod tests {
             let s = json.as_str().unwrap();
             assert!(s.starts_with(prefix), "{s} should start with {prefix}");
         }
+    }
+
+    #[test]
+    fn an_undecodable_event_is_counted_but_still_returned() {
+        let decoder = XdrDecoder::new();
+        let raw = RawEvent {
+            event_id: "0000000042-0000000001".to_string(),
+            ledger_seq: 42,
+            ledger_closed_at: "2026-04-17T00:00:00Z".to_string(),
+            tx_hash: "tx-bad".to_string(),
+            contract_id: "CCONTRACT".to_string(),
+            xdr_payload: "not json".to_string(),
+        };
+        let before = crate::metrics::METRICS.decode_errors();
+        let decoded = decoder.decode_non_fatal(&raw);
+        assert_eq!(decoded.ledger_seq, 42);
+        // other tests decode in parallel, so check the counter moved rather than by how much
+        assert!(crate::metrics::METRICS.decode_errors() > before);
     }
 }

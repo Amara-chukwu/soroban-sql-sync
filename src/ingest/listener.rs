@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::ingest::decoder::XdrDecoder;
+use crate::metrics::METRICS;
 use crate::storage::{EventRepository, SyncCheckpoint};
 use crate::types::{DecodedEvent, RawEvent};
 use anyhow::Result;
@@ -335,7 +336,10 @@ impl EventListener {
         let start = match trusted_cursor {
             Some(cursor) => StartPosition::Cursor(cursor),
             None => {
-                let window = source.retention_window().await?;
+                let window = source
+                    .retention_window()
+                    .await
+                    .inspect_err(|_| METRICS.rpc_error())?;
                 let (start, skipped) = resolve_start(state.checkpoint.as_ref(), window);
                 if let Some(skipped) = skipped {
                     warn!(
@@ -360,7 +364,9 @@ impl EventListener {
                 &self.config.contract_ids,
                 self.batch_limit,
             )
-            .await?;
+            .await
+            .inspect_err(|_| METRICS.rpc_error())?;
+        METRICS.set_rpc_latest_ledger(u64::from(response.latest_ledger));
 
         let page_full = response.events.len() >= self.batch_limit;
         let highest_event_ledger = response.events.iter().map(|e| e.ledger).max();
@@ -392,6 +398,7 @@ impl EventListener {
         // it fails, the checkpoint stays where it was and the page is fetched
         // again; events already stored are skipped.
         self.store_batch(&raw_events, &checkpoint).await?;
+        METRICS.set_indexed_ledger(u64::from(checkpoint.last_ledger));
         state.checkpoint = Some(checkpoint);
         state.cursor_trusted = true;
 
@@ -420,6 +427,7 @@ impl EventListener {
         let stored = EventRepository::new(pool.clone())
             .store_batch(&batch, Some(checkpoint))
             .await?;
+        METRICS.add_events_ingested(stored);
         if !batch.is_empty() {
             info!(received = batch.len(), stored, "Stored contract events");
         }
@@ -746,6 +754,49 @@ mod tests {
             "every request after the first pages with the cursor: {requests:?}"
         );
         assert_eq!(state.checkpoint().unwrap().last_ledger, WINDOW.latest);
+    }
+
+    /// An RPC that always fails, like an unreachable node.
+    struct DownRpc;
+
+    #[async_trait]
+    impl EventSource for DownRpc {
+        async fn retention_window(&self) -> Result<RetentionWindow> {
+            anyhow::bail!("rpc unreachable")
+        }
+
+        async fn events(
+            &self,
+            _start: EventStart,
+            _contract_ids: &[String],
+            _limit: usize,
+        ) -> Result<GetEventsResponse> {
+            anyhow::bail!("rpc unreachable")
+        }
+    }
+
+    #[tokio::test]
+    async fn rpc_failures_are_counted() {
+        let listener = EventListener::new(sample_config());
+        let before = METRICS.rpc_errors();
+        let mut state = ListenerState::default();
+        assert!(listener.poll_once(&DownRpc, &mut state).await.is_err());
+        // other tests poll in parallel, so check the counter moved rather than by how much
+        assert!(METRICS.rpc_errors() > before);
+    }
+
+    #[tokio::test]
+    async fn a_successful_poll_records_the_indexed_and_rpc_ledgers() {
+        let rpc = MockRpc::new(WINDOW.oldest, WINDOW.latest, Vec::new());
+        let listener = EventListener::new(sample_config());
+        let mut state = ListenerState::default();
+        listener.poll_once(&rpc, &mut state).await.unwrap();
+        let text = METRICS.render();
+        assert!(
+            text.contains("soroban_sync_latest_indexed_ledger "),
+            "{text}"
+        );
+        assert!(text.contains("soroban_sync_rpc_latest_ledger "), "{text}");
     }
 
     #[tokio::test]
