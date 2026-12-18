@@ -44,18 +44,18 @@ The pipeline runs end to end: the binary runs migrations, then the listener and 
 | `src/storage/repository.rs` | `EventRepository`: `store_events` for ingestion, and the read queries the API uses, with filters built by `QueryBuilder` |
 | `src/api/handlers.rs` | Router, `/health`, `/events/{contract_id}`, query validation, correlation-id middleware |
 | `src/api/errors.rs` | `ApiError` and its JSON error body |
-| `src/contracts/` | Sample Soroban contract that emits the documented events. Compiled into the binary for its tests only; moving out in #16 |
+| `contracts/event-emitter/` | Sample Soroban contract that emits the documented events. Its own `cdylib` crate in the Cargo workspace, so the indexer does not compile it. Build and deploy steps are in [docs/event-schema.md](./docs/event-schema.md#fixture-contract) |
 | `migrations/` | sqlx migrations, applied at startup. Never edit a merged migration; add a new one |
 | `scripts/ci-local.sh` | Runs the same checks as CI |
 
 ## Ingestion path
 
-1. **Poll.** `EventListener::run` loops `poll_once` every 5 seconds. The first poll starts from the saved checkpoint plus one, or from the RPC's latest ledger if there is none. Each request asks for up to 100 contract events for the configured contract IDs.
+1. **Poll.** `EventListener::run` loops `poll_once` every 5 seconds, or straight away while pages come back full. Each request asks for up to 100 contract events for the configured contract IDs. Only the first request after a start uses `startLedger` (`resolve_start`): the saved cursor if its ledger is still inside the RPC's `[oldestLedger, latestLedger]` (from `getHealth`), otherwise the checkpoint ledger, or the latest ledger without a checkpoint, always clamped to that range. A checkpoint older than the retention window logs a warning naming the skipped ledgers and resumes from `oldestLedger`. Every later request pages with the `cursor` the previous response returned. After a failed poll the position is checked against the range again before it is reused.
 2. **Filter.** `filter_watched_events` keeps events whose contract is in `CONTRACT_IDS` and wraps each one as a `RawEvent`. Its `xdr_payload` is a JSON envelope `{id, type, topic, value}` where `topic` and `value` are base64 XDR `ScVal`s.
-3. **Checkpoint.** The listener saves the highest ledger it saw to the single-row `sync_state` table and moves its cursor past it. On restart it resumes from there. See [Known problems](#known-problems) for the cursor issue that remains.
+3. **Checkpoint.** The response's `cursor` and the ledger it points into are saved to the single-row `sync_state` table in the same transaction as the batch (step 6). On restart the listener continues from that cursor, so a ledger with more events than one page is neither skipped nor read twice.
 4. **Decode.** `XdrDecoder::decode` accepts the JSON envelope, a base64 `ContractEvent`, or a bare `ScVal`. The output is `{topics, value}` as JSON. `event_type` is the first topic if it is a string (usually the event's symbol name, such as `transfer`), otherwise `contract_event`.
 5. **Failures.** RPC errors back off exponentially from 1 to 30 seconds and the loop continues. `decode_non_fatal` never fails: an event it cannot decode becomes `event_type = "decode_error"` with the error and the raw payload, so one bad event cannot stop ingestion.
-6. **Write.** Before checkpointing, `EventRepository::store_events` writes the batch in one transaction: a `ledgers` row per ledger (sequence and close time; `getEvents` gives no hash, so it stays null), then each event keyed by its RPC event id with `ON CONFLICT DO NOTHING`. Topics go to `topics` as a JSON array and the value to `data`. If the write fails, the checkpoint is not saved and the batch is fetched again; events already stored are skipped.
+6. **Write.** `EventRepository::store_batch` writes the batch and the checkpoint in one transaction: a `ledgers` row per ledger (sequence and close time; `getEvents` gives no hash, so it stays null), then each event keyed by its RPC event id with `ON CONFLICT DO NOTHING`. Topics go to `topics` as a JSON array and the value to `data`. If the write fails, the checkpoint is not saved and the batch is fetched again; events already stored are skipped.
 
 How values are encoded (128-bit integers as decimal strings, bytes as hex, addresses as strkeys) is specified in [docs/event-schema.md](./docs/event-schema.md).
 
@@ -72,7 +72,7 @@ Defined in `migrations/`; documented in [migrations/README.md](./migrations/READ
 - `ledgers`: one row per ledger that has stored events, unique on `sequence`. `hash` is null for rows written by ingestion.
 - `contract_events`: one row per event, unique on the RPC `event_id`, with decoded `data` as `JSONB`. It references `ledgers(sequence)`, so a ledger row must exist before its events are written. Indexed on contract, ledger, type and creation time.
 - `transaction_meta`: reserved for per-transaction data; nothing writes to it yet.
-- `sync_state`: the listener's checkpoint, one row. Its `cursor` column is reserved for paging with the RPC cursor (#20).
+- `sync_state`: the listener's checkpoint, one row: the RPC paging `cursor` and the `last_ledger` it points into.
 
 ## Design decisions
 
@@ -85,7 +85,6 @@ Defined in `migrations/`; documented in [migrations/README.md](./migrations/READ
 
 All of these have open issues; the ones marked P0 block a working pipeline.
 
-- The cursor jumps past events in a ledger that hits the 100-event limit, and can leave the RPC's ledger range (#20, P0).
 - More than 5 contract IDs makes every poll fail (#33).
 - XDR types come from `soroban-sdk` 22, which cannot decode newer address types (#32, P0).
 - Events older than the RPC's retention window (about 7 days) cannot be indexed (#40).
@@ -94,8 +93,7 @@ All of these have open issues; the ones marked P0 block a working pipeline.
 
 Several issues build on each other. Each one's first line says what it depends on.
 
-- **Ingestion pipeline:** #65, then #66 (both under #20).
-- **Decoder:** #67 (under #16), then #70 and #71 (under #32), then #17 and #19. #68 and #69 can follow #67 at any time.
+- **Decoder:** #70 and #71 (under #32), then #17 and #19.
 - **Dashboard (#37):** needs #36. #72 first, then #73 and #75, then #74.
 - **Backfill (#40):** #76, #77, #78 and #79, in that order.
 - **API and docs:** #23; #36, #39, #45 and #46 are independent.

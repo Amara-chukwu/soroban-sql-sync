@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run the ci.yml checks locally, area by area.
 # Usage: ./scripts/ci-local.sh <area...>
-# Areas: check fmt clippy test migrate
-#   all   check fmt clippy test (database tests run only if DATABASE_URL is set)
+# Areas: check fmt clippy test contract migrate
+#   all   check fmt clippy test contract, across the whole workspace
+#         (database tests run only if DATABASE_URL is set)
 #   full  all + migrate (needs PostgreSQL and sqlx-cli)
 #   fix   apply the auto-fixers (cargo fmt, clippy --fix)
 # migrate uses $DATABASE_URL, or a local default matching ci.yml.
@@ -30,17 +31,26 @@ area() {
   fi
 }
 
-run_check()   { cd "$ROOT"; step check "cargo check --all-targets"; cargo check --all-targets; }
+run_check()   { cd "$ROOT"; step check "cargo check --workspace --all-targets"; cargo check --workspace --all-targets; }
 run_fmt()     { cd "$ROOT"; step fmt "cargo fmt --all -- --check"; cargo fmt --all -- --check; }
-run_clippy()  { cd "$ROOT"; step clippy "cargo clippy --all-targets -- -D warnings"; cargo clippy --all-targets -- -D warnings; }
+run_clippy()  { cd "$ROOT"; step clippy "cargo clippy --workspace --all-targets -- -D warnings"; cargo clippy --workspace --all-targets -- -D warnings; }
 run_test() {
   cd "$ROOT"
   # Database tests are #[ignore]d unless DATABASE_URL points at a PostgreSQL server.
   if [ -n "${DATABASE_URL:-}" ]; then
-    step test "cargo test --all-targets -- --include-ignored"; cargo test --all-targets -- --include-ignored
+    step test "cargo test --workspace --all-targets -- --include-ignored"; cargo test --workspace --all-targets -- --include-ignored
   else
-    step test "cargo test --all-targets (database tests skipped: DATABASE_URL unset)"; cargo test --all-targets
+    step test "cargo test --workspace --all-targets (database tests skipped: DATABASE_URL unset)"; cargo test --workspace --all-targets
   fi
+}
+
+run_contract() {
+  cd "$ROOT"
+  command -v stellar >/dev/null || {
+    echo "stellar CLI not found. Install: https://developers.stellar.org/docs/tools/cli/install-cli"
+    exit 1
+  }
+  step contract "stellar contract build --package event-emitter"; stellar contract build --package event-emitter
 }
 
 run_migrate() {
@@ -57,16 +67,16 @@ run_migrate() {
 run_fix() {
   cd "$ROOT"
   step fix "cargo fmt --all"; cargo fmt --all
-  step fix "cargo clippy --fix"; cargo clippy --all-targets --fix --allow-dirty --allow-staged
+  step fix "cargo clippy --fix"; cargo clippy --workspace --all-targets --fix --allow-dirty --allow-staged
 }
 
-[ "$#" -gt 0 ] || { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ "$#" -gt 0 ] || { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 for arg in "$@"; do
   case "$arg" in
-    all)  for a in check fmt clippy test; do area "$a" "run_$a"; done ;;
-    full) for a in check fmt clippy test migrate; do area "$a" "run_$a"; done ;;
-    check|fmt|clippy|test|migrate|fix) area "$arg" "run_$arg" ;;
+    all)  for a in check fmt clippy test contract; do area "$a" "run_$a"; done ;;
+    full) for a in check fmt clippy test contract migrate; do area "$a" "run_$a"; done ;;
+    check|fmt|clippy|test|contract|migrate|fix) area "$arg" "run_$arg" ;;
     *) echo "Unknown area: $arg"; exit 2 ;;
   esac
 done

@@ -37,7 +37,7 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: cargo check
-        run: cargo check --all-targets
+        run: cargo check --workspace --all-targets
 
   test:
     name: cargo test
@@ -69,7 +69,7 @@ jobs:
       - name: Run tests, including the database tests
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/soroban_sql_sync_test
-        run: cargo test --all-targets -- --include-ignored
+        run: cargo test --workspace --all-targets -- --include-ignored
 
   fmt:
     name: rustfmt
@@ -79,6 +79,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (still installs the latest stable Rust)
         with:
           components: rustfmt
+      # `--all` is cargo fmt's spelling of --workspace: it formats every member.
       - name: Check formatting
         run: cargo fmt --all -- --check
 
@@ -99,7 +100,32 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
       - name: Run clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  contract:
+    name: stellar contract build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (still installs the latest stable Rust)
+        with:
+          targets: wasm32v1-none
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-contract-${{ hashFiles('**/Cargo.lock') }}
+      # The action's tag is the CLI version it installs.
+      - name: Install stellar-cli
+        uses: stellar/stellar-cli@60f7458e7ecffddf2f2d91dc6d0d2db4fab03ecc # v26.0.0
+        # The action reads the CLI version from the ref; pinned to a SHA it needs it spelled out.
+        with:
+          version: v26.0.0
+      - name: Build the sample contract as a Soroban contract
+        run: stellar contract build --package event-emitter
 
   migrate:
     name: sqlx migrate (dry-run)

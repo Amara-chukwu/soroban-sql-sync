@@ -17,6 +17,16 @@ pub struct EventRepository {
     pool: PgPool,
 }
 
+/// The listener's progress, kept in the single-row `sync_state` table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncCheckpoint {
+    /// Highest ledger the listener has read events up to. A ledger is not
+    /// necessarily read completely: `cursor` holds the exact position.
+    pub last_ledger: u32,
+    /// Opaque `getEvents` paging cursor returned with the last stored batch.
+    pub cursor: Option<String>,
+}
+
 impl EventRepository {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
@@ -89,10 +99,37 @@ impl EventRepository {
         Ok(row)
     }
 
+    /// Reads the listener checkpoint, if one was ever saved.
+    pub async fn load_checkpoint(&self) -> Result<Option<SyncCheckpoint>> {
+        let row: Option<(i64, Option<String>)> =
+            sqlx::query_as("SELECT last_ledger, cursor FROM sync_state WHERE id = 1")
+                .fetch_optional(&self.pool)
+                .await?;
+        row.map(|(last_ledger, cursor)| {
+            Ok(SyncCheckpoint {
+                last_ledger: u32::try_from(last_ledger)?,
+                cursor,
+            })
+        })
+        .transpose()
+    }
+
     /// Writes a batch of decoded events and their ledger rows in one
     /// transaction. Events already stored (same RPC event id) are skipped, so
     /// replaying a batch is safe. Returns how many events were newly stored.
     pub async fn store_events(&self, events: &[(RawEvent, DecodedEvent)]) -> Result<u64> {
+        self.store_batch(events, None).await
+    }
+
+    /// Like [`store_events`](Self::store_events), and also saves `checkpoint`
+    /// in the same transaction. Either both the events and the new position
+    /// are stored or neither is, so a crash can never move the checkpoint past
+    /// events that were not written.
+    pub async fn store_batch(
+        &self,
+        events: &[(RawEvent, DecodedEvent)],
+        checkpoint: Option<&SyncCheckpoint>,
+    ) -> Result<u64> {
         let mut tx = self.pool.begin().await?;
         let mut stored = 0;
 
@@ -127,6 +164,21 @@ impl EventRepository {
             .execute(&mut *tx)
             .await?
             .rows_affected();
+        }
+
+        if let Some(checkpoint) = checkpoint {
+            sqlx::query(
+                r#"INSERT INTO sync_state (id, last_ledger, cursor, updated_at)
+                   VALUES (1, $1, $2, NOW())
+                   ON CONFLICT (id) DO UPDATE
+                   SET last_ledger = EXCLUDED.last_ledger,
+                       cursor = EXCLUDED.cursor,
+                       updated_at = NOW()"#,
+            )
+            .bind(i64::from(checkpoint.last_ledger))
+            .bind(&checkpoint.cursor)
+            .execute(&mut *tx)
+            .await?;
         }
 
         tx.commit().await?;

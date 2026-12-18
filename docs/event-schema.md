@@ -149,9 +149,44 @@ Decoder output:
 
 ## Fixture Contract
 
-The sample emitter in `src/contracts/event_emitter.rs` emits each canonical
-event family with the topic and payload layout above. Fixture metadata lives in
-`fixtures/event-schema/sample-events.json` and points to Soroban test snapshots
-under `test_snapshots/contracts/event_emitter/tests/`. Decoder tests against
-base64 XDR payloads of these events are planned, so schema changes break a test
-in the indexing layer.
+The sample emitter in `contracts/event-emitter/` emits each canonical event
+family with the topic and payload layout above. It is its own crate in the
+Cargo workspace, so the indexer binary does not compile it. Fixture metadata
+lives in `fixtures/event-schema/sample-events.json` and points to Soroban test
+snapshots under `contracts/event-emitter/test_snapshots/tests/`. Decoder tests
+against base64 XDR payloads of these events are planned, so schema changes break
+a test in the indexing layer.
+
+### Build and test
+
+The contract builds with the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli)
+and the `wasm32v1-none` target (`rustup target add wasm32v1-none`). From the
+repository root:
+
+```bash
+cargo test -p event-emitter                     # the four snapshot tests
+stellar contract build --package event-emitter  # writes target/wasm32v1-none/release/event_emitter.wasm
+```
+
+### Deploy to testnet and emit events
+
+Deploying the emitter gives the indexer a contract that produces real events to
+index:
+
+```bash
+# A funded testnet identity to deploy and invoke with.
+stellar keys generate emitter-dev --network testnet --fund
+
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/event_emitter.wasm \
+  --source-account emitter-dev \
+  --network testnet \
+  --alias event_emitter
+
+# Emit a `mint` event.
+stellar contract invoke --id event_emitter --source-account emitter-dev --network testnet \
+  -- emit_mint --to "$(stellar keys address emitter-dev)" --asset USDC --amount 50000000
+```
+
+`stellar contract deploy` prints the contract ID (`C...`). Add it to
+`CONTRACT_IDS` and the indexer picks the events up on its next poll.
