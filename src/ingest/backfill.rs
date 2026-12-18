@@ -4,7 +4,7 @@ use crate::{config::Config, storage::EventRepository, types::RawEvent};
 use anyhow::{anyhow, Context, Result};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
-use stellar_xdr::curr::{ContractEventBody, LedgerCloseMeta, Limits, ReadXdr, TransactionMeta};
+use stellar_xdr::{ContractEventBody, LedgerCloseMeta, Limits, ReadXdr, TransactionMeta, WriteXdr};
 
 /// Extracts contract events from a decoded ledger-close metadata record.
 ///
@@ -60,6 +60,7 @@ fn extract_transactions<'a, T, I, F, H>(
     output: &mut Vec<RawEvent>,
 ) -> Result<()>
 where
+    T: 'a,
     I: Iterator<Item = &'a T>,
     F: Fn(&'a T) -> &'a TransactionMeta,
     H: Fn(&'a T) -> String,

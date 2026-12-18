@@ -2,7 +2,7 @@ use crate::types::{DecodedEvent, RawEvent};
 use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
-use stellar_xdr::curr::{
+use stellar_xdr::{
     ContractEvent, ContractEventBody, Int128Parts, Limits, ReadXdr, ScVal, UInt128Parts,
 };
 use thiserror::Error;
@@ -206,7 +206,7 @@ impl Default for XdrDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stellar_xdr::curr::{Hash, ScAddress, ScBytes, ScSymbol, ScVec, VecM, WriteXdr};
+    use stellar_xdr::{ContractId, Hash, ScAddress, ScBytes, ScSymbol, ScVec, VecM, WriteXdr};
 
     #[test]
     fn test_decode_symbol_address_integers_bytes_and_vec() {
@@ -215,7 +215,7 @@ mod tests {
         let topic_sym = ScVal::Symbol(ScSymbol::try_from("transfer").unwrap())
             .to_xdr_base64(Limits::none())
             .unwrap();
-        let addr_val = ScVal::Address(ScAddress::Contract(Hash([7_u8; 32])))
+        let addr_val = ScVal::Address(ScAddress::Contract(ContractId(Hash([7_u8; 32]))))
             .to_xdr_base64(Limits::none())
             .unwrap();
 
